@@ -85,6 +85,7 @@ def test_snowflake_glue_facts_select_create_then_insert():
     assert plan.strategy == CreateFromQueryStrategy.CREATE_THEN_INSERT
     assert plan.renderer_macro == "snowflake__render_create_from_query_glue"
     assert plan.atomicity == DdlAtomicity.BEST_EFFORT
+    assert plan.provenance == offers[0].provenance + offers[1].provenance
 
 
 def test_snowflake_temporary_operation_selects_temporary_ctas():

@@ -57,16 +57,18 @@
   {#-- The temp relation will be a view (faster) or temp table, depending on upsert/merge strategy --#}
   {%- set unique_key = config.get('unique_key') -%}
   {% set incremental_strategy = config.get('incremental_strategy') or 'default' %}
+  {#-- Preserve legacy overrides as requested input; final plan still validates the choice. --#}
+  {% set requested_tmp_relation_type = dbt_snowflake_get_tmp_relation_type(incremental_strategy, unique_key, language) %}
   {% set incremental_plan = adapter.plan_incremental_mutation(
       incremental_strategy,
       language=language,
       unique_key=unique_key,
-      requested_temp_relation_type=config.get('tmp_relation_type'),
+      requested_temp_relation_type=requested_tmp_relation_type,
       catalog_relation=catalog_relation
   ) %}
   {% set strategy_sql_macro_func = adapter.get_incremental_plan_macro(context, incremental_plan) %}
   {% set uses_permanent_table_staging = incremental_plan.catalog_staging.value == 'permanent_table_only' %}
-  {% set tmp_relation_type = dbt_snowflake_get_tmp_relation_type(incremental_strategy, unique_key, language) %}
+  {% set tmp_relation_type = incremental_plan.temp_relation_type.value %}
 
   {% if uses_permanent_table_staging %}
     {% set tmp_relation = make_temp_relation(this).incorporate(type=tmp_relation_type, catalog=catalog_relation.catalog_name, is_table=true) %}
@@ -147,7 +149,7 @@
         unique_key=unique_key,
         dest_columns=dest_columns,
         incremental_predicates=incremental_predicates,
-        adapter_arguments={'catalog_relation': catalog_relation}
+        adapter_arguments={'catalog_relation': catalog_relation, 'incremental_plan': incremental_plan}
     ) %}
 
     {%- call statement('main') -%}
